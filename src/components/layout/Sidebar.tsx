@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { menu, rotasProntas } from "@/config/navigation";
 
 const grupos: Record<string, string[]> = {
-  "Acompanhamento": ["/", "/mapa", "/indicadores", "/relatorios", "/alertas", "/analise", "/relatorios/situacao", "/pesquisa"],
+  "Acompanhamento": ["/", "/mapa", "/indicadores", "/relatorios", "/alertas", "/desempenho", "/analise", "/relatorios/situacao", "/pesquisa"],
   "Território": ["/territorio", "/infraestruturas", "/riscos", "/inspeccoes"],
   "Operações": ["/ocorrencias", "/ordens", "/obras", "/central"],
   "Comunidade e sistema": ["/avisos", "/participar", "/utilizadores", "/auditoria", "/dados"],

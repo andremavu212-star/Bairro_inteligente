@@ -1,10 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useGuardado, semActivos } from "@/lib/store";
-
-const semFotos: string[] = [];
 
 async function reduzir(ficheiro: File) {
   const img = await createImageBitmap(ficheiro);
@@ -13,39 +11,41 @@ async function reduzir(ficheiro: File) {
   tela.width = img.width * escala;
   tela.height = img.height * escala;
   tela.getContext("2d")!.drawImage(img, 0, 0, tela.width, tela.height);
-  return tela.toDataURL("image/jpeg", 0.7);
+  return tela.toDataURL("image/jpeg", 0.65);
 }
 
 export default function Ficha() {
   const { id } = useParams<{ id: string }>();
   const [activos] = useGuardado("activos", semActivos);
-  const [fotos, guardarFotos] = useGuardado(`fotos-${id}`, semFotos);
+  const [fotos, setFotos] = useState<{ id: number; foto: string }[]>([]);
   const [qr, setQr] = useState("");
   const activo = activos.find((a) => a.id === id);
+  const carregar = useCallback(() => {
+    fetch(`/api/fotos?activo=${id}`).then(async (r) => { if (r.ok) setFotos(await r.json()); });
+  }, [id]);
 
   useEffect(() => {
-    QRCode.toDataURL(window.location.href, { width: 220 }).then(setQr);
-  }, [id]);
+    carregar();
+    QRCode.toDataURL(window.location.href, { width: 200 }).then(setQr);
+  }, [carregar]);
 
   async function juntar(e: React.ChangeEvent<HTMLInputElement>) {
     const ficheiro = e.target.files?.[0];
     if (!ficheiro) return;
-    try {
-      guardarFotos([...fotos, await reduzir(ficheiro)]);
-    } catch {
-      alert("Não foi possível guardar a fotografia. O armazenamento pode estar cheio.");
-    }
+    const r = await fetch("/api/fotos", { method: "POST", body: JSON.stringify({ activo: id, foto: await reduzir(ficheiro) }) });
+    if (!r.ok) alert((await r.json()).erro);
+    carregar();
   }
 
-  if (!activo) return <p className="text-suave">Activo não encontrado neste navegador.</p>;
+  if (!activo) return <p className="text-suave">A carregar, ou activo não encontrado.</p>;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-4xl space-y-5">
       <header>
         <h1 className="text-2xl font-semibold">{activo.nome}</h1>
         <p className="text-suave">{activo.id}, {activo.categoria}, {activo.bairro}. Estado: {activo.estado}</p>
       </header>
-      <div className="flex flex-wrap gap-6">
+      <div className="flex flex-wrap gap-5">
         {qr && (
           <figure className="border border-linha bg-white p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -63,7 +63,7 @@ export default function Ficha() {
         <input type="file" accept="image/*" onChange={juntar} />
         <div className="flex flex-wrap gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {fotos.map((f, i) => <img key={i} src={f} alt={`Fotografia ${i + 1}`} className="h-40 border border-linha" />)}
+          {fotos.map((f) => <img key={f.id} src={f.foto} alt="Fotografia do activo" className="h-40 rounded border border-linha" />)}
         </div>
       </section>
     </div>
