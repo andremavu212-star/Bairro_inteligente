@@ -1,67 +1,68 @@
 "use client";
-import { useGuardado, semBairros, semOcorrencias, agora, codigo, campo, botao, type Ocorrencia } from "@/lib/store";
-
-const categorias = ["Falta de água", "Avaria de iluminação", "Acumulação de resíduos", "Saneamento", "Estrada danificada", "Drenagem", "Outro"];
-const seguinte: Record<string, string[]> = {
-  "Aberta": ["Em validação"],
-  "Em validação": ["Validada", "Rejeitada"],
-  "Validada": ["Atribuída"],
-  "Atribuída": ["Em execução"],
-  "Em execução": ["Em verificação"],
-  "Em verificação": ["Resolvida", "Em execução"],
-  "Resolvida": ["Reaberta"],
-  "Reaberta": ["Atribuída"],
-};
-
-import { AnexosOcorrencia } from "@/components/AnexosOcorrencia";
+import { useState } from "react";
+import { useCentral } from "@/lib/central";
+import { categorias, municipios, prazos, fechados, seguinte } from "@/lib/fluxo";
+import { campo, botao } from "@/lib/store";
 
 export default function Ocorrencias() {
-  const [lista, guardar] = useGuardado("ocorrencias", semOcorrencias);
-  const [bairros] = useGuardado("bairros", semBairros);
+  const { lista, carregar, alterar } = useCentral();
+  const [estado, setEstado] = useState("");
+  const [municipio, setMunicipio] = useState("");
+  const [q, setQ] = useState("");
+  const visiveis = lista.filter((o) => (!estado || o.estado === estado) && (!municipio || o.municipio === municipio)
+    && `${o.id} ${o.categoria} ${o.bairro} ${o.descricao}`.toLowerCase().includes(q.toLowerCase()));
 
-  function registar(e: React.FormEvent<HTMLFormElement>) {
+  async function registar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    guardar([{ id: codigo("OCO", lista.length), categoria: String(f.get("categoria")), descricao: String(f.get("descricao")), bairro: String(f.get("bairro")), estado: "Aberta", historico: [`${agora()}: Aberta`] }, ...lista]);
-    e.currentTarget.reset();
+    const f = e.currentTarget;
+    const r = await fetch("/api/ocorrencias", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(f))) });
+    if (!r.ok) return alert((await r.json()).erro);
+    f.reset();
+    carregar();
   }
-
-  function mudar(o: Ocorrencia, estado: string) {
-    const nota = window.prompt(estado === "Atribuída" ? "Equipa ou técnico responsável:" : `Justificação para "${estado}":`)?.trim();
-    if (!nota) return;
-    guardar(lista.map((x) => (x.id === o.id ? { ...x, estado, historico: [...x.historico, `${agora()}: ${estado}. ${nota}`] } : x)));
+  function mudar(id: string, novo: string) {
+    const nota = window.prompt(novo === "Atribuída" ? "Equipa ou técnico responsável:" : `Justificação para "${novo}":`)?.trim();
+    if (nota) alterar({ id, estado: novo, nota });
   }
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="max-w-5xl space-y-4">
       <h1 className="text-2xl font-semibold">Ocorrências</h1>
-      <form onSubmit={registar} className="grid gap-3 border border-linha bg-white p-5 md:grid-cols-2">
-        <select name="categoria" className={campo}>{categorias.map((c) => <option key={c}>{c}</option>)}</select>
-        <select name="bairro" required className={campo}>
-          <option value="">Escolher bairro</option>
-          {bairros.map((b) => <option key={b.id} value={`${b.nome}, ${b.municipio}`}>{b.nome}, {b.municipio}</option>)}
-        </select>
-        <textarea name="descricao" required placeholder="Descreve o problema" className={`${campo} md:col-span-2`} />
-        <button className={`${botao} md:justify-self-start`}>Registar ocorrência</button>
-      </form>
-      <ul className="divide-y divide-linha border border-linha bg-white">
-        {lista.length === 0 && <li className="p-5 text-suave">Sem ocorrências registadas.</li>}
-        {lista.map((o) => (
-          <li key={o.id} className="space-y-2 px-5 py-4">
-            <p><b>{o.categoria}</b> <span className="text-suave">{o.id}, {o.bairro}</span> <span className="ml-2 bg-azul-claro px-2 py-0.5 text-sm">{o.estado}</span></p>
-            <p>{o.descricao}</p><AnexosOcorrencia ocorrencia={o} />
-            <div className="flex gap-2">
-              {seguinte[o.estado]?.map((s) => (
-                <button key={s} onClick={() => mudar(o, s)} className="border border-azul px-3 py-1 text-sm text-azul hover:bg-azul-claro">Passar a: {s}</button>
-              ))}
-            </div>
-            <details className="text-sm text-suave">
-              <summary className="cursor-pointer">Histórico</summary>
-              {o.historico.map((h, i) => <p key={i}>{h}</p>)}
-            </details>
-          </li>
-        ))}
-      </ul>
+      <details className="border border-linha bg-white p-4">
+        <summary className="cursor-pointer font-semibold text-azul">Registar ocorrência</summary>
+        <form onSubmit={registar} className="mt-3 grid gap-3 md:grid-cols-3">
+          <select name="categoria" className={campo}>{categorias.map((c) => <option key={c}>{c}</option>)}</select>
+          <select name="municipio" className={campo}>{municipios.map((m) => <option key={m}>{m}</option>)}</select>
+          <input name="bairro" required maxLength={100} placeholder="Bairro" className={campo} />
+          <textarea name="descricao" required maxLength={2000} placeholder="Descrição" className={`${campo} md:col-span-3`} />
+          <button className={`${botao} md:justify-self-start`}>Registar</button>
+        </form>
+      </details>
+      <div className="grid gap-3 md:grid-cols-3">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar..." className={campo} />
+        <select value={estado} onChange={(e) => setEstado(e.target.value)} className={campo}><option value="">Todos os estados</option>{Object.keys(seguinte).map((s) => <option key={s}>{s}</option>)}<option>Rejeitada</option></select>
+        <select value={municipio} onChange={(e) => setMunicipio(e.target.value)} className={campo}><option value="">Todos os municípios</option>{municipios.map((m) => <option key={m}>{m}</option>)}</select>
+      </div>
+      <p className="text-suave">{visiveis.length} de {lista.length}</p>
+      {visiveis.map((o) => (
+        <article key={o.id} className="space-y-2 border border-linha bg-white p-4">
+          <p><b>{o.categoria}</b> <span className="text-suave">{o.id}, {o.bairro}, {o.municipio}</span> <span className="rounded bg-azul-claro px-2">{o.estado}</span></p>
+          <p>{o.descricao}</p>
+          <p className="text-suave">Responsável: {o.responsavel ?? "por atribuir"}. Prazo: {o.prazo ?? "por definir"}.</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {o.tem_foto && <img src={`/api/foto?id=${o.id}`} alt="Fotografia enviada" loading="lazy" className="h-32 rounded" />}
+          {o.lat != null && <a className="block text-azul underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${o.lat}&mlon=${o.lng}#map=18/${o.lat}/${o.lng}`}>Ver local no mapa</a>}
+          <div className="flex flex-wrap gap-2">
+            {!fechados.includes(o.estado) && (
+              <select aria-label="Prioridade" value={o.prioridade ?? ""} onChange={(e) => alterar({ id: o.id, prioridade: e.target.value })} className="border border-linha px-2 py-1">
+                <option value="" disabled>Prioridade</option>{Object.keys(prazos).map((p) => <option key={p}>{p}</option>)}
+              </select>
+            )}
+            {seguinte[o.estado]?.map((s) => <button key={s} onClick={() => mudar(o.id, s)} className="border border-azul px-3 py-1 text-azul hover:bg-azul-claro">{s}</button>)}
+          </div>
+          <details className="text-suave"><summary className="cursor-pointer">Histórico</summary>{o.historico?.map((h, i) => <p key={i}>{h}</p>)}</details>
+        </article>
+      ))}
     </div>
   );
 }

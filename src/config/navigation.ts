@@ -19,7 +19,6 @@ export const menu = [
   { nome: "Análise", href: "/analise" },
   { nome: "Relatório de situação", href: "/relatorios/situacao" },
   { nome: "Pesquisa", href: "/pesquisa" },
-  { nome: "Central (base de dados)", href: "/central" },
   // ANCORA:menu
 ];
 
@@ -43,7 +42,6 @@ export const rotasProntas: string[] = [
   "/analise",
   "/relatorios/situacao",
   "/pesquisa",
-  "/central",
   "/utilizadores",
   // ANCORA:rotas-prontas
 ];

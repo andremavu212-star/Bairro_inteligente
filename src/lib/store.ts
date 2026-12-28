@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 
 // Guardadas no Supabase; as restantes ficam no navegador
-const partilhadas = ["bairros", "activos", "inspeccoes", "obras", "riscos", "avisos", /* ANCORA:partilhadas */];
+const partilhadas = ["bairros", "activos", "inspeccoes", "obras", "riscos", "avisos", "ocorrencias", /* ANCORA:partilhadas */];
 const cache = new Map<string, unknown[]>();
 const ouvintes = new Set<() => void>();
 const avisar = () => ouvintes.forEach((f) => f());
@@ -14,8 +14,12 @@ function subscrever(f: () => void) {
 }
 
 async function carregar(chave: string) {
-  const r = await fetch(`/api/dados?c=${chave}`, { cache: "no-store" });
-  if (r.ok) { cache.set(chave, await r.json()); avisar(); }
+  const central = chave === "ocorrencias";
+  const r = await fetch(central ? "/api/ocorrencias" : `/api/dados?c=${chave}`, { cache: "no-store" });
+  if (!r.ok) return;
+  const d = await r.json();
+  cache.set(chave, central ? d.map((o: Ocorrencia & { municipio: string }) => ({ ...o, bairro: `${o.bairro}, ${o.municipio}` })) : d);
+  avisar();
 }
 
 function enviar(chave: string, antes: unknown[], depois: unknown[]) {
@@ -42,6 +46,7 @@ export function useGuardado<T>(chave: string, inicial: T[]) {
     () => (remota ? ((servidor as T[]) ?? inicial) : texto ? JSON.parse(texto) : inicial),
     [remota, servidor, texto, inicial]);
   function guardar(nova: T[]) {
+    if (chave === "ocorrencias") return; // alteram-se apenas pela API própria
     if (remota) {
       const antes = cache.get(chave) ?? [];
       cache.set(chave, nova);
