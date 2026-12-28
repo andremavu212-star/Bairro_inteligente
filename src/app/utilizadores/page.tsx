@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { campo, botao } from "@/lib/store";
 import { municipios } from "@/lib/fluxo";
 
-type U = { id: number; email: string; municipio: string | null; activo: boolean };
+type U = { id: number; email: string; municipio: string | null; activo: boolean; perfil: string };
+const perfis = ["Técnico", "Supervisor", "Fiscal", "Administrador"];
 
 export default function Utilizadores() {
   const [lista, setLista] = useState<U[]>([]);
@@ -35,6 +36,7 @@ export default function Utilizadores() {
           <option value="">Toda a província</option>
           {municipios.map((m) => <option key={m}>{m}</option>)}
         </select>
+        <select name="perfil" aria-label="Perfil" className={campo}>{perfis.map((p) => <option key={p}>{p}</option>)}</select>
         <button className={botao}>Criar utilizador</button>
       </form>
       {mensagem && <p role="status">{mensagem}</p>}
@@ -42,6 +44,7 @@ export default function Utilizadores() {
         {lista.map((u) => (
           <li key={u.id} className="flex justify-between px-5 py-3">
             <span><b>{u.email}</b> <span className="text-suave">{u.municipio ?? "Toda a província"}{!u.activo && ", desactivado"}</span></span>
+            <select aria-label="Perfil" value={u.perfil} onChange={(e) => enviar("PATCH", { id: u.id, activo: u.activo, perfil: e.target.value })}>{perfis.map((p) => <option key={p}>{p}</option>)}</select>
             <button className="text-azul" onClick={() => enviar("PATCH", { id: u.id, activo: !u.activo })}>{u.activo ? "Desactivar" : "Reactivar"}</button>
           </li>
         ))}

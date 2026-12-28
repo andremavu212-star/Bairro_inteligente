@@ -51,6 +51,7 @@ export async function PATCH(req: Request) {
   const actual = await db.query("select estado, municipio from ocorrencias where id = $1 and ($2::text is null or municipio = $2)", [d?.id, u.municipio]);
   if (!actual.rowCount) return erro("Ocorrência não encontrada", 404);
   const { estado: antes, municipio } = actual.rows[0];
+  if (u.perfil === "Fiscal" || (u.perfil === "Técnico" && (d.prioridade || antes === "Em verificação" || !["Em execução", "Suspensa", "Em verificação"].includes(d.estado)))) return erro("O teu perfil não permite esta acção", 403);
   const auditar = (accao: string) => db.query("insert into auditoria (utilizador, colecao, registo, accao) values ($1,'ocorrencias',$2,$3)", [u.id, d.id, accao]);
 
   if (d.prioridade) {
@@ -66,6 +67,10 @@ export async function PATCH(req: Request) {
   const nota = String(d.nota ?? "").trim();
   if (!nota) return erro("Justificação obrigatória", 400);
   if (!seguinte[antes]?.includes(d.estado)) return erro("Alteração não permitida", 403);
+  if (d.estado === "Em verificação" && ["Avaria de iluminação", "Estrada danificada", "Acumulação de resíduos"].includes((await db.query("select categoria from ocorrencias where id = $1", [d.id])).rows[0].categoria)) {
+    const prova = await db.query("select 1 from fotos_activos where activo = $1 limit 1", [d.id]);
+    if (!prova.rowCount) return erro("Junta uma fotografia de evidência antes de enviar", 400);
+  }
   if (d.estado === "Resolvida") {
     const h = await db.query("select utilizador from historico where ocorrencia = $1 and estado = 'Em verificação' and nota not like 'Prioridade %' order by id desc limit 1", [d.id]);
     if (h.rows[0]?.utilizador === u.id) {

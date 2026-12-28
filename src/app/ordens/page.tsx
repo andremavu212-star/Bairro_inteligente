@@ -1,5 +1,6 @@
 "use client";
 import { useCentral } from "@/lib/central";
+import { Evidencias } from "@/components/Evidencias";
 import { botao, campo } from "@/lib/store";
 
 export default function Ordens() {
@@ -16,7 +17,7 @@ export default function Ordens() {
       {ordens.map((o) => (
         <article key={o.id} className="space-y-2 border border-linha bg-white p-4">
           <p><b>{o.categoria}</b> <span className="text-suave">{o.id}, {o.bairro}, {o.municipio}</span> <span className="rounded bg-azul-claro px-2">{o.estado}</span></p>
-          <p>{o.descricao}</p>
+          <p>{o.descricao}</p><Evidencias id={o.id} />
           <p className="text-suave">Responsável: {o.responsavel ?? "não indicado"}. Prazo: {o.prazo ?? "por definir"}.</p>
           {o.estado === "Atribuída" && <button className={botao} onClick={() => alterar({ id: o.id, estado: "Em execução", nota: "Tarefa aceite" })}>Aceitar e iniciar</button>}
           {o.estado === "Suspensa" && <button className={botao} onClick={() => pedir(o.id, "Em execução", "Porque é retomada?")}>Retomar</button>}

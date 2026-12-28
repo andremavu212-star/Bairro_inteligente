@@ -32,6 +32,8 @@ export async function POST(req: Request) {
   const apagar: string[] = Array.isArray(corpo?.apagar) ? corpo.apagar : [];
   if (!colecoes.includes(c) || guardar.length > 200 || apagar.length > 200) return erro("Pedido inválido", 400);
   if (c === "avisos" && u.municipio) return erro("Só a administração provincial publica avisos", 403);
+  const permitidas: Record<string, string[]> = { "Técnico": ["activos", "inspeccoes"], "Fiscal": ["obras"] };
+  if (permitidas[u.perfil] && !permitidas[u.perfil].includes(c)) return erro("O teu perfil não permite esta acção", 403);
   if (apagar.length && c !== "avisos") return erro("Estes registos não podem ser eliminados", 403);
 
   const cliente = await db.connect();

@@ -2,7 +2,7 @@ import { db, utilizador } from "@/lib/servidor";
 
 const erro = (m: string, status: number) => Response.json({ erro: m }, { status });
 async function permitido(activo: unknown, municipio: string | null) {
-  const r = await db.query("select 1 from registos where colecao = 'activos' and id = $1 and ($2::text is null or municipio = $2)", [activo, municipio]);
+  const r = await db.query("select 1 from registos where colecao = 'activos' and id = $1 and ($2::text is null or municipio = $2) union all select 1 from ocorrencias where id = $1 and ($2::text is null or municipio = $2)", [activo, municipio]);
   return !!r.rowCount;
 }
 
@@ -24,6 +24,6 @@ export async function POST(req: Request) {
     `insert into fotos_activos (activo, foto, utilizador)
      select $1::text, $2::text, $3::int where (select count(*) from fotos_activos where activo = $1::text) < 6`, [d.activo, foto, u.id]);
   if (!r.rowCount) return erro("Máximo de 6 fotografias por activo", 400);
-  await db.query("insert into auditoria (utilizador, colecao, registo, accao) values ($1,'activos',$2,'Fotografia adicionada')", [u.id, d.activo]);
+  await db.query("insert into auditoria (utilizador, colecao, registo, accao) values ($1,'fotografias',$2,'Fotografia adicionada')", [u.id, d.activo]);
   return Response.json({ ok: true });
 }

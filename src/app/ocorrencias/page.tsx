@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useCentral } from "@/lib/central";
+import { Evidencias } from "@/components/Evidencias";
 import { categorias, municipios, prazos, fechados, seguinte } from "@/lib/fluxo";
 import { campo, botao } from "@/lib/store";
 
@@ -47,7 +48,7 @@ export default function Ocorrencias() {
       {visiveis.map((o) => (
         <article key={o.id} className="space-y-2 border border-linha bg-white p-4">
           <p><b>{o.categoria}</b> <span className="text-suave">{o.id}, {o.bairro}, {o.municipio}</span> <span className="rounded bg-azul-claro px-2">{o.estado}</span></p>
-          <p>{o.descricao}</p>
+          <p>{o.descricao}</p><Evidencias id={o.id} />
           <p className="text-suave">Responsável: {o.responsavel ?? "por atribuir"}. Prazo: {o.prazo ?? "por definir"}.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {o.tem_foto && <img src={`/api/foto?id=${o.id}`} alt="Fotografia enviada" loading="lazy" className="h-32 rounded" />}
