@@ -2,27 +2,59 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const seccoes = [["Início", "/participar"], ["Comunicar problema", "/participar/comunicar"], ["Acompanhar pedido", "/participar/acompanhar"], ["Serviços", "/participar/servicos"], ["Obras", "/participar/obras"]];
+const seccoes = [
+  ["Início", "/participar"],
+  ["Comunicar problema", "/participar/comunicar"],
+  ["Acompanhar pedido", "/participar/acompanhar"],
+  ["Serviços", "/participar/servicos"],
+  ["Obras", "/participar/obras"],
+  // ANCORA:portal-seccoes
+];
+
+function Marca() {
+  return (
+    <svg aria-hidden="true" width="30" height="30" viewBox="0 0 34 34">
+      <path fill="currentColor" d="M2 2h13v13H2zM19 2h13v13H19zM2 19h13v13H2z" />
+      <circle cx="25.5" cy="25.5" r="6.5" fill="#e3a72f" />
+    </svg>
+  );
+}
 
 export default function PortalLayout({ children }: { children: React.ReactNode }) {
   const actual = usePathname();
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="border-b border-linha bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-5">
-          <p className="py-3 text-lg font-bold text-azul-escuro">Bairro Inteligente <span className="font-normal text-suave">Icolo e Bengo</span></p>
-          <nav className="flex gap-5 overflow-x-auto">
+    <div className="flex min-h-screen flex-col"
+      style={{ background: "linear-gradient(180deg, #dfe9f6 0, #f6f7f9 26rem)" }}>
+      <header className="sticky top-0 z-10 border-b border-linha bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-5">
+          <Link href="/participar" className="flex items-center gap-3 py-3 text-azul-escuro">
+            <Marca />
+            <span className="leading-tight">
+              <b className="block text-base">Bairro Inteligente</b>
+              <span className="text-suave">Portal do Cidadão, Icolo e Bengo</span>
+            </span>
+          </Link>
+          <nav className="flex gap-1 overflow-x-auto py-2">
             {seccoes.map(([nome, href]) => (
-              <Link key={href} href={href} aria-current={actual === href ? "page" : undefined} className="whitespace-nowrap border-b-3 border-transparent py-3 hover:text-azul aria-[current=page]:border-ocre aria-[current=page]:font-semibold">{nome}</Link>
+              <Link key={href} href={href} aria-current={actual === href ? "page" : undefined}
+                className="whitespace-nowrap rounded-full px-4 py-2 font-medium hover:bg-azul-claro aria-[current=page]:bg-azul-escuro aria-[current=page]:text-white">
+                {nome}
+              </Link>
             ))}
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-7">{children}</main>
-      <footer className="bg-azul-escuro px-5 py-6 text-white/70">
-        <div className="mx-auto max-w-5xl">
-          <p className="font-semibold text-white">WEBTEC SOLUTION</p>
-          <p>A tecnologia criando soluções. Versão de demonstração.</p>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</main>
+      <footer className="border-t-4 border-ocre bg-azul-escuro px-5 py-8 text-white/70">
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-6">
+          <div>
+            <p className="text-base font-bold text-white">Bairro Inteligente</p>
+            <p>Versão de demonstração.</p>
+          </div>
+          <div className="sm:text-right">
+            <p className="font-semibold text-white">WEBTEC SOLUTION</p>
+            <p>A tecnologia criando soluções.</p>
+          </div>
         </div>
       </footer>
     </div>
