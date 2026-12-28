@@ -1,34 +1,53 @@
 "use client";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 
+// Guardadas no Supabase; as restantes ficam no navegador
+const partilhadas = ["bairros", "activos", "inspeccoes", "obras", "riscos", "avisos", /* ANCORA:partilhadas */];
+const cache = new Map<string, unknown[]>();
 const ouvintes = new Set<() => void>();
+const avisar = () => ouvintes.forEach((f) => f());
+let fila: Promise<void> = Promise.resolve();
+
 function subscrever(f: () => void) {
   ouvintes.add(f);
   return () => { ouvintes.delete(f); };
 }
 
-export type Registo = { data: string; chave: string; accao: string; item: string };
+async function carregar(chave: string) {
+  const r = await fetch(`/api/dados?c=${chave}`, { cache: "no-store" });
+  if (r.ok) { cache.set(chave, await r.json()); avisar(); }
+}
 
-function auditar(chave: string, antes: unknown[], depois: unknown[]) {
-  if (chave.startsWith("fotos-")) return;
-  const mapa = (l: unknown[]) => new Map((l as { id: string }[]).map((x) => [x.id, JSON.stringify(x)]));
+function enviar(chave: string, antes: unknown[], depois: unknown[]) {
+  const mapa = (l: unknown[]) => new Map((l as { id: string }[]).map((x) => [x.id, x]));
   const a = mapa(antes), d = mapa(depois);
-  const novos: Registo[] = [];
-  const data = new Date().toLocaleString("pt-PT");
-  d.forEach((v, item) => { if (a.get(item) !== v) novos.push({ data, chave, item, accao: a.has(item) ? "Alterado" : "Criado" }); });
-  a.forEach((_, item) => { if (!d.has(item)) novos.push({ data, chave, item, accao: "Removido" }); });
-  const anteriores = JSON.parse(localStorage.getItem("auditoria") ?? "[]");
-  localStorage.setItem("auditoria", JSON.stringify([...novos, ...anteriores].slice(0, 500)));
+  const guardar = [...d.values()].filter((x) => JSON.stringify(a.get(x.id)) !== JSON.stringify(x));
+  const apagar = [...a.keys()].filter((id) => !d.has(id));
+  // Um pedido de cada vez, para manter a ordem das alterações
+  fila = fila.then(async () => {
+    const r = await fetch("/api/dados", { method: "POST", body: JSON.stringify({ c: chave, guardar, apagar }) });
+    if (!r.ok) {
+      alert((await r.json()).erro);
+      await carregar(chave);
+    }
+  }).catch(() => alert("Sem ligação. A alteração não foi guardada."));
 }
 
 export function useGuardado<T>(chave: string, inicial: T[]) {
-  const texto = useSyncExternalStore(subscrever, () => localStorage.getItem(chave), () => null);
-  const lista = useMemo<T[]>(() => (texto ? JSON.parse(texto) : inicial), [texto, inicial]);
+  const remota = partilhadas.includes(chave);
+  const texto = useSyncExternalStore(subscrever, () => (remota ? null : localStorage.getItem(chave)), () => null);
+  const servidor = useSyncExternalStore(subscrever, () => cache.get(chave), () => undefined);
+  useEffect(() => { if (remota) carregar(chave).catch(() => {}); }, [chave, remota]);
+  const lista = useMemo<T[]>(
+    () => (remota ? ((servidor as T[]) ?? inicial) : texto ? JSON.parse(texto) : inicial),
+    [remota, servidor, texto, inicial]);
   function guardar(nova: T[]) {
-    const antes = JSON.parse(localStorage.getItem(chave) ?? "[]");
-    localStorage.setItem(chave, JSON.stringify(nova));
-    auditar(chave, antes, nova);
-    ouvintes.forEach((f) => f());
+    if (remota) {
+      const antes = cache.get(chave) ?? [];
+      cache.set(chave, nova);
+      enviar(chave, antes, nova);
+    } else localStorage.setItem(chave, JSON.stringify(nova));
+    avisar();
   }
   return [lista, guardar] as const;
 }
@@ -42,6 +61,10 @@ export const semActivos: Activo[] = [];
 export const semOcorrencias: Ocorrencia[] = [];
 
 export const agora = () => new Date().toLocaleString("pt-PT");
-export const codigo = (prefixo: string, n: number) => `${prefixo}-${String(n + 1).padStart(6, "0")}`;
+export const codigo = (prefixo: string, n?: number) => {
+  void n; // o código é aleatório para não repetir entre utilizadores
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  return `${prefixo}-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+};
 export const campo = "w-full border border-linha bg-white px-3 py-2";
 export const botao = "bg-azul px-4 py-2 font-medium text-white hover:bg-azul-escuro";
