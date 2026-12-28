@@ -1,26 +1,40 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-azul: #1556a6;
+  --color-azul-escuro: #0b2545;
+  --color-azul-claro: #e6eef8;
+  --color-fundo: #eef1f5;
+  --color-texto: #142033;
+  --color-suave: #576378;
+  --color-linha: #d8dee7;
+  --color-positivo: #1d7048;
+  --color-aviso: #9a4d08;
+  --color-critico: #ac2118;
+  --color-ocre: #e3a72f;
+  /* ANCORA:tema */
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html { font-size: 13.5px; }
+body { background: var(--color-fundo); color: var(--color-texto); -webkit-font-smoothing: antialiased; }
+
+@layer base {
+  h1 { letter-spacing: -0.015em; }
+  input, select, textarea { border-radius: 6px; background: white; }
+  input::placeholder, textarea::placeholder { color: #7b8698; }
+  button { border-radius: 6px; cursor: pointer; }
+  table { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-ocre); outline-offset: 2px; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer components {
+  main :is(form, ul, article, section, dl, div).border.bg-white, main div.overflow-x-auto { border-radius: 10px; }
+  main dl.border { overflow: hidden; }
+  main thead { background: #f6f8fb; }
+  main li.px-5:hover, main tbody tr:hover { background: #f8fafc; }
+  .malha {
+    background-color: var(--color-azul-escuro);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='2'%3E%3Cpath d='M0 40H90L130 80H240M0 170L70 150H160L240 190M50 0V90L20 150V240M180 0V80L160 150L175 240M90 40L110 0M70 150L90 240'/%3E%3C/svg%3E");
   }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+@media print { aside, .nao-imprimir, div:has(> main) > div { display: none !important; } body { background: white; } }
