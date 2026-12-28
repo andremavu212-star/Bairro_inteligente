@@ -74,7 +74,7 @@ export async function PATCH(req: Request) {
   if (d.estado === "Resolvida") {
     const h = await db.query("select utilizador from historico where ocorrencia = $1 and estado = 'Em verificação' and nota not like 'Prioridade %' order by id desc limit 1", [d.id]);
     if (h.rows[0]?.utilizador === u.id) {
-      const outros = await db.query("select 1 from utilizadores where activo and id <> $1 and (municipio is null or municipio = $2) limit 1", [u.id, municipio]);
+      const outros = await db.query("select 1 from utilizadores where activo and id <> $1 and perfil in ('Administrador','Supervisor') and (municipio is null or municipio = $2) limit 1", [u.id, municipio]);
       if (outros.rowCount) return erro("Outro utilizador tem de verificar o teu trabalho", 403);
     }
   }
