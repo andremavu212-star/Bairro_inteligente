@@ -53,10 +53,10 @@ export default function Entrar() {
         <p className="text-lg font-bold">Bairro Inteligente</p>
       </header>
 
-      <div className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-4 lg:grid-cols-[1fr_25rem] lg:px-12">
-        <section className="hidden lg:block">
-          <h1 className="max-w-lg text-5xl font-bold leading-[1.1] tracking-tight">Gestão do território do Icolo e Bengo</h1>
-          <p className="mt-5 max-w-md text-lg text-white/75">Infraestruturas, ocorrências e obras num só lugar, do pedido do cidadão à resolução.</p>
+      <div className="relative mx-auto grid w-full max-w-6xl flex-1 content-center items-center gap-6 lg:gap-10 px-6 py-4 lg:grid-cols-[1fr_25rem] lg:px-12">
+        <section>
+          <h1 className="max-w-lg text-3xl lg:text-5xl font-bold leading-[1.1] tracking-tight">Gestão do território do Icolo e Bengo</h1>
+          <p className="mt-3 max-w-md text-base lg:mt-5 lg:text-lg text-white/75">Infraestruturas, ocorrências e obras num só lugar, do pedido do cidadão à resolução.</p>
         </section>
 
         <div className="mx-auto w-full max-w-md rounded-2xl bg-white p-7 text-texto shadow-2xl shadow-black/40">
