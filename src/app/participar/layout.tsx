@@ -7,7 +7,7 @@ const seccoes = [
   ["Comunicar problema", "/participar/comunicar"],
   ["Acompanhar pedido", "/participar/acompanhar"],
   ["Serviços", "/participar/servicos"],
-  ["Obras", "/participar/obras"], ["Transparência", "/participar/transparencia"],
+  ["Obras", "/participar/obras"], ["Transparência", "/participar/transparencia"], ["Ajuda", "/participar/ajuda"],
   // ANCORA:portal-seccoes
 ];
 

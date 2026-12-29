@@ -1,16 +1,12 @@
+import { excedeu } from "@/lib/limite";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/servidor";
 import { categorias, municipios } from "@/lib/fluxo";
 
 const erro = (m: string, status = 400) => Response.json({ erro: m }, { status });
-const envios = new Map<string, { n: number; ate: number }>();
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
-  const antes = envios.get(ip);
-  const e = antes && antes.ate > Date.now() ? antes : { n: 0, ate: Date.now() + 3600000 };
-  if (e.n >= 20) return erro("Demasiados envios. Tenta mais tarde.", 429);
-  envios.set(ip, { ...e, n: e.n + 1 });
+  if (await excedeu(req, "pedido", 20)) return erro("Demasiados envios. Tenta mais tarde.", 429);
 
   const d = await req.json().catch(() => null);
   const t = (k: string) => String(d?.[k] ?? "").trim();
