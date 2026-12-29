@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const guardar: Item[] = Array.isArray(corpo?.guardar) ? corpo.guardar : [];
   const apagar: string[] = Array.isArray(corpo?.apagar) ? corpo.apagar : [];
   if (!colecoes.includes(c) || guardar.length > 200 || apagar.length > 200) return erro("Pedido inválido", 400);
-  if (c === "avisos" && u.municipio) return erro("Só a administração provincial publica avisos", 403);
+  if (!u.municipio && (u.perfil !== "Governo" || c !== "avisos")) return erro("O teu perfil não permite esta acção", 403);
   const permitidas: Record<string, string[]> = { "Técnico": ["activos", "inspeccoes"], "Fiscal": ["obras"] };
   if (permitidas[u.perfil] && !permitidas[u.perfil].includes(c)) return erro("O teu perfil não permite esta acção", 403);
   if (apagar.length && c !== "avisos") return erro("Estes registos não podem ser eliminados", 403);
@@ -44,12 +44,12 @@ export async function POST(req: Request) {
     for (const item of guardar) {
       const texto = JSON.stringify(item);
       if (typeof item?.id !== "string" || item.id.length > 60 || texto.length > 20000) throw new Error("Registo inválido");
-      let municipio: string | null = null;
+      let municipio: string | null = c === "avisos" ? u.municipio : null;
       if (c === "inspeccoes") {
         const a = await cliente.query("select municipio from registos where colecao = 'activos' and id = $1", [item.activo]);
         municipio = a.rows[0]?.municipio ?? null;
       } else if (c !== "avisos") {
-        municipio = String(item.municipio ?? String(item.bairro ?? "").split(", ").pop());
+        const sufixo = String(item.bairro ?? "").includes(", ") ? String(item.bairro).split(", ").pop() : null; if (sufixo && item.municipio && item.municipio !== sufixo) throw new Error("O bairro é de outro município"); municipio = String(item.municipio ?? sufixo);
       }
       if (c !== "avisos" && (!municipio || !municipios.includes(municipio))) throw new Error("Município inválido");
       if (u.municipio && municipio !== u.municipio) throw new Error("Fora do teu município");
@@ -62,8 +62,8 @@ export async function POST(req: Request) {
       await auditar(item.id, r.rows[0].novo ? "Criado" : "Alterado");
     }
     for (const id of apagar) {
-      const r = await cliente.query("delete from registos where colecao = $1 and id = $2", [c, id]);
-      if (r.rowCount) await auditar(id, "Removido");
+      const r = await cliente.query("delete from registos where colecao = $1 and id = $2 and municipio is not distinct from $3", [c, id, u.municipio]);
+      if (!r.rowCount) throw new Error("Só podes retirar os teus avisos"); await auditar(id, "Removido");
     }
     await cliente.query("commit");
     return Response.json({ ok: true });

@@ -7,7 +7,7 @@ const envios = new Map<string, { n: number; ate: number }>();
 
 export async function GET() {
   const u = await utilizador();
-  if (!u) return erro("Sem sessão", 401);
+  if (!u || (!u.municipio && u.perfil !== "Governo")) return erro("Sem acesso", 403);
   const r = await db.query(
     `select o.id, o.categoria, o.descricao, o.municipio, o.bairro, o.estado, o.prioridade, o.responsavel,
        to_char(o.prazo, 'YYYY-MM-DD') as prazo, o.foto is not null as tem_foto,
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   const bairro = String(d?.bairro ?? "").trim(), descricao = String(d?.descricao ?? "").trim();
   const foto = d?.foto ? String(d.foto) : null;
   if (!categorias.includes(d?.categoria) || !municipios.includes(d?.municipio) || !bairro || bairro.length > 100 || !descricao || descricao.length > 2000) return erro("Dados inválidos", 400);
-  if (u?.municipio && d.municipio !== u.municipio) return erro("Fora do teu município", 403);
+  if (!u?.municipio || d.municipio !== u.municipio) return erro("Só a Administração Municipal regista aqui, no seu município", 403);
   if (foto && (!foto.startsWith("data:image/jpeg;base64,") || foto.length > 600000)) return erro("Fotografia inválida", 400);
   const id = `OCO-${randomBytes(6).toString("hex").toUpperCase()}`;
   const gps = Number.isFinite(d.lat) && Number.isFinite(d.lng);
@@ -46,9 +46,9 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   const u = await utilizador();
-  if (!u) return erro("Sem sessão", 401);
+  if (!u || (!u.municipio && u.perfil !== "Governo")) return erro("Sem acesso", 403);
   const d = await req.json().catch(() => null);
-  const actual = await db.query("select estado, municipio from ocorrencias where id = $1 and ($2::text is null or municipio = $2)", [d?.id, u.municipio]);
+  if (!u.municipio) return erro("Só a Administração Municipal trata ocorrências", 403); const actual = await db.query("select estado, municipio from ocorrencias where id = $1 and ($2::text is null or municipio = $2)", [d?.id, u.municipio]);
   if (!actual.rowCount) return erro("Ocorrência não encontrada", 404);
   const { estado: antes, municipio } = actual.rows[0];
   if (u.perfil === "Fiscal" || (u.perfil === "Técnico" && (d.prioridade || antes === "Em verificação" || !["Em execução", "Suspensa", "Em verificação"].includes(d.estado)))) return erro("O teu perfil não permite esta acção", 403);
@@ -74,7 +74,7 @@ export async function PATCH(req: Request) {
   if (d.estado === "Resolvida") {
     const h = await db.query("select utilizador from historico where ocorrencia = $1 and estado = 'Em verificação' and nota not like 'Prioridade %' order by id desc limit 1", [d.id]);
     if (h.rows[0]?.utilizador === u.id) {
-      const outros = await db.query("select 1 from utilizadores where activo and id <> $1 and perfil in ('Administrador','Supervisor') and (municipio is null or municipio = $2) limit 1", [u.id, municipio]);
+      const outros = await db.query("select 1 from utilizadores where activo and id <> $1 and municipio = $2 limit 1", [u.id, municipio]);
       if (outros.rowCount) return erro("Outro utilizador tem de verificar o teu trabalho", 403);
     }
   }
