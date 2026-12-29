@@ -13,7 +13,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="text-suave">Angola / <b className="text-texto">Icolo e Bengo</b></span>
           <Pendentes /><a href="/participar" className="font-medium text-azul hover:underline">Ver portal do cidadão</a>
         </div>
-        <main className="mx-auto max-w-6xl px-5 py-7 md:px-8">{children}</main>
+        <main className="interno mx-auto max-w-6xl px-5 py-7 md:px-8">{children}</main>
       </div>
     </div>
   );

@@ -38,3 +38,17 @@ body { background: var(--color-fundo); color: var(--color-texto); -webkit-font-s
   }
 }
 @media print { aside, .nao-imprimir, div:has(> main) > div { display: none !important; } body { background: white; } }
+
+/* ANCORA:estilo-interno */
+.interno h1 { font-size: 1.9rem; font-weight: 700; color: var(--color-azul-escuro); }
+.interno h1::after { content: ""; display: block; width: 2.5rem; height: 4px; margin-top: .35rem; background: var(--color-ocre); }
+@layer components {
+  .interno :is(input:not([type=checkbox], [type=file]), select, textarea) { border: 1px solid var(--color-linha); border-radius: 8px; min-height: 2.6rem; }
+  .interno :is(input, select, textarea):focus { border-color: var(--color-azul); box-shadow: 0 0 0 3px var(--color-azul-claro); }
+  .interno button { border-radius: 8px; font-weight: 600; }
+  .interno :is(form, article, ul, div).border.bg-white { border-radius: 12px; }
+  .interno article.border { border-left: 4px solid var(--color-azul); }
+  .interno th { font-size: .9rem; color: var(--color-suave); }
+  .interno ul.bg-white > li:hover { background: #f7faff; }
+}
+body { font-family: 'Figtree Variable', 'Segoe UI', sans-serif; }

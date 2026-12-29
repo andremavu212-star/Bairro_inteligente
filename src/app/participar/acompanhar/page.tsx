@@ -1,35 +1,42 @@
 "use client";
 import { useState } from "react";
+import { Topo } from "@/components/portal/Topo";
 
 type P = { categoria: string; estado: string; etapas: { estado: string; data: string }[] };
+const fases = ["Recebido", "Em análise", "Em resolução", "Resolvido"];
+const fase: Record<string, number> = { "Aberta": 0, "Em validação": 1, "Validada": 1, "Atribuída": 2, "Em execução": 2, "Suspensa": 2, "Em verificação": 2, "Reaberta": 2, "Resolvida": 3 };
 
 export default function Acompanhar() {
-  const [pedido, setPedido] = useState<P>();
+  const [p, setP] = useState<P>();
   const [erro, setErro] = useState("");
   async function procurar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const ref = String(new FormData(e.currentTarget).get("ref"));
+    setP(undefined);
     setErro("");
-    setPedido(undefined);
     const r = await fetch(`/api/acompanhar?ref=${encodeURIComponent(ref)}`).catch(() => null);
-    if (r?.ok) setPedido(await r.json());
-    else setErro(r?.status === 404 ? "Referência não encontrada." : "Serviço indisponível.");
+    if (r?.ok) setP(await r.json());
+    else setErro(r?.status === 404 ? "Referência não encontrada. Confirma se está correcta." : "Serviço indisponível.");
   }
   return (
-    <div className="mx-auto max-w-xl space-y-4">
-      <form onSubmit={procurar} className="space-y-3 rounded-xl border border-linha bg-white p-6">
-        <h1 className="text-2xl font-bold">Acompanhar pedido</h1>
-        <input name="ref" required placeholder="Referência (OCO-...)" className="w-full border border-linha bg-fundo px-3 py-2.5" />
-        <button className="w-full bg-azul py-2.5 font-semibold text-white hover:bg-azul-escuro">Consultar</button>
-        {erro && <p role="alert" className="text-critico">{erro}</p>}
-      </form>
-      {pedido && (
+    <div className="space-y-5">
+      <Topo titulo="Acompanhar pedido" texto="Escreve a referência do teu pedido.">
+        <form onSubmit={procurar} className="flex gap-2">
+          <input name="ref" required aria-label="Referência" placeholder="OCO-..." className="w-full bg-white px-4 py-3 text-base text-texto" />
+          <button className="bg-ocre px-6 font-semibold text-azul-escuro">Consultar</button>
+        </form>
+      </Topo>
+      {erro && <p role="alert" className="text-critico">{erro}</p>}
+      {p && (
         <section className="rounded-xl border border-linha bg-white p-6">
-          <h2 className="text-lg font-bold">{pedido.categoria}</h2>
-          <p className="mb-4 text-suave">Estado actual: <b className="text-texto">{pedido.estado}</b></p>
-          <ol className="space-y-3 border-l-2 border-azul pl-4">
-            {pedido.etapas.map((x, i) => <li key={i}><b className="block">{x.estado}</b><span className="text-suave">{x.data}</span></li>)}
-          </ol>
+          <h2 className="text-xl font-bold">{p.categoria}</h2>
+          <p>Estado actual: <b>{p.estado}</b></p>
+          {p.estado !== "Rejeitada" && (
+            <ol className="my-5 grid grid-cols-4 gap-2">
+              {fases.map((f, i) => <li key={f} className={`border-t-4 pt-2 ${i <= (fase[p.estado] ?? 0) ? "border-azul font-semibold" : "border-linha text-suave"}`}>{f}</li>)}
+            </ol>
+          )}
+          {p.etapas.map((x, i) => <p key={i} className="flex justify-between border-t border-linha py-2"><span>{x.estado}</span><span className="text-suave">{x.data}</span></p>)}
         </section>
       )}
     </div>
