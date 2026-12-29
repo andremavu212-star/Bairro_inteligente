@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { campo, botao } from "@/lib/store";
 import { municipios } from "@/lib/fluxo";
-import { nomes, papel } from "@/lib/papel";
+import { nomes, papel } from "@/lib/papel"; import { RedefinirSenha } from "@/components/RedefinirSenha";
 
 type U = { id: number; email: string; municipio: string | null; activo: boolean; perfil: string };
 
@@ -40,7 +40,7 @@ export default function Utilizadores() {
         {lista.map((u) => (
           <li key={u.id} className="flex flex-wrap justify-between gap-2 px-5 py-3">
             <span><b>{u.email}</b> <span className="text-suave">{nomes[papel(u)]}{u.municipio && `, ${u.municipio}`}{!u.activo && ", desactivada"}</span></span>
-            <button className="text-azul" onClick={() => enviar("PATCH", { id: u.id, activo: !u.activo })}>{u.activo ? "Desactivar" : "Reactivar"}</button>
+            <RedefinirSenha id={u.id} /><button className="text-azul" onClick={() => enviar("PATCH", { id: u.id, activo: !u.activo })}>{u.activo ? "Desactivar" : "Reactivar"}</button>
           </li>
         ))}
       </ul>
