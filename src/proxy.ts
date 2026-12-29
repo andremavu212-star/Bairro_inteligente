@@ -9,7 +9,7 @@ async function apiPermitida(p: Papel, req: NextRequest) {
   const q = req.nextUrl.searchParams;
   if (rota === "/api/sessao" || rota === "/api/eu" || rota === "/api/conta") return true;
   if (rota.startsWith("/api/utilizadores")) return p === "admin";
-  if (p === "admin") return req.method === "GET" && rota === "/api/gestao" && q.get("vista") === "actividade";
+  if (p === "admin") return req.method === "GET" && (rota === "/api/auditoria" || (rota === "/api/gestao" && q.get("vista") === "actividade"));
   if (p === "municipal") return true;
   if (rota === "/api/cidadaos") return false;
   if (req.method === "GET") return true;

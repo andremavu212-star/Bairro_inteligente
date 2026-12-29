@@ -9,7 +9,7 @@ async function permitido(activo: unknown, municipio: string | null) {
 export async function GET(req: Request) {
   const u = await utilizador();
   const activo = new URL(req.url).searchParams.get("activo");
-  if (!u || !(await permitido(activo, u.municipio))) return erro("Sem permissão", 403);
+  if (!u || (!u.municipio && u.perfil !== "Governo") || !(await permitido(activo, u.municipio))) return erro("Sem permissão", 403);
   const r = await db.query("select id, foto from fotos_activos where activo = $1 order by id", [activo]);
   return Response.json(r.rows);
 }
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const u = await utilizador();
   const d = await req.json().catch(() => null);
-  if (!u || !(await permitido(d?.activo, u.municipio))) return erro("Sem permissão", 403);
+  if (!u?.municipio || !(await permitido(d?.activo, u.municipio))) return erro("Sem permissão", 403);
   const foto = String(d.foto ?? "");
   if (!foto.startsWith("data:image/jpeg;base64,") || foto.length > 600000) return erro("Fotografia inválida", 400);
   const r = await db.query(
