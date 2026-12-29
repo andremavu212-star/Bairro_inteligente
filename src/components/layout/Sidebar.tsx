@@ -7,12 +7,12 @@ import { menu, rotasProntas } from "@/config/navigation";
 const grupos: Record<string, string[]> = {
   "Acompanhamento": ["/", "/mapa", "/indicadores", "/desempenho", "/analise", "/alertas", "/relatorios", "/relatorios/situacao", "/pesquisa"],
   "Território": ["/territorio", "/infraestruturas", "/inspeccoes", "/riscos"],
-  "Operações": ["/ocorrencias", "/ordens", "/obras"],
+  "Operações": ["/pedidos", "/ocorrencias", "/ordens", "/obras"],
   "Comunidade e sistema": ["/avisos", "/participar", "/utilizadores", "/auditoria", "/dados"],
   // ANCORA:grupos
 };
 const porPerfil: Record<string, string[]> = {
-  "Técnico": ["/", "/mapa", "/infraestruturas", "/inspeccoes", "/ocorrencias", "/ordens", "/pesquisa", "/participar"],
+  "Técnico": ["/", "/mapa", "/infraestruturas", "/inspeccoes", "/pedidos", "/ocorrencias", "/ordens", "/pesquisa", "/participar"],
   "Fiscal": ["/", "/mapa", "/obras", "/pesquisa", "/participar"],
 };
 type Eu = { email: string; municipio: string | null; perfil: string };
