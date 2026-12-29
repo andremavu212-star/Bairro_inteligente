@@ -1,3 +1,4 @@
+import { excedeu } from "@/lib/limite";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db, resumo } from "@/lib/servidor";
@@ -5,6 +6,7 @@ import { db, resumo } from "@/lib/servidor";
 const falhas = new Map<string, { n: number; ate: number }>();
 
 export async function POST(req: Request) {
+  if (await excedeu(req, "entrar", 30)) return Response.json({ erro: "Demasiadas tentativas" }, { status: 429 });
   const d = await req.json().catch(() => null);
   const email = String(d?.email ?? "").trim().toLowerCase();
   const f = falhas.get(email);
