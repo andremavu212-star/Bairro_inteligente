@@ -42,6 +42,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
               </Link>
             ))}
           </nav>
+          <Link href="/entrar" className="my-2 rounded-lg border border-azul px-4 py-1.5 font-semibold text-azul hover:bg-azul-claro">Acesso da Administração</Link>
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8">{children}</main>

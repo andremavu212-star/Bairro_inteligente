@@ -1,0 +1,354 @@
+--- src\app\api\sessao\route.ts
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
+import { db, resumo } from "@/lib/servidor";
+
+const falhas = new Map<string, { n: number; ate: number }>();
+
+export async function POST(req: Request) {
+  const d = await req.json().catch(() => null);
+  const email = String(d?.email ?? "").trim().toLowerCase();
+  const f = falhas.get(email);
+  if (f && f.n >= 5 && f.ate > Date.now()) return Response.json({ erro: "Demasiadas tentativas" }, { status: 429 });
+  const r = await db.query("select id, senha from utilizadores where email = $1 and activo", [email]);
+  const [sal, hash] = (r.rows[0]?.senha ?? "x:00").split(":");
+  const dado = scryptSync(String(d?.senha ?? ""), sal, 64);
+  const certo = Buffer.from(hash, "hex");
+  if (certo.length !== dado.length || !timingSafeEqual(certo, dado)) {
+    falhas.set(email, { n: f && f.ate > Date.now() ? f.n + 1 : 1, ate: Date.now() + 15 * 60000 });
+    return Response.json({ erro: "Credenciais inválidas" }, { status: 401 });
+  }
+  falhas.delete(email);
+  const token = randomBytes(32).toString("hex");
+  await db.query("insert into sessoes values ($1, $2, now() + interval '8 hours')", [resumo(token), r.rows[0].id]);
+  (await cookies()).set("sessao", token, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", maxAge: 28800 });
+  return Response.json({ ok: true });
+}
+
+export async function DELETE() {
+  const c = await cookies();
+  await db.query("delete from sessoes where token = $1", [resumo(c.get("sessao")?.value ?? "")]);
+  c.delete("sessao");
+  return Response.json({ ok: true });
+}
+--- src\app\api\utilizadores\route.ts
+import { randomBytes, scryptSync } from "node:crypto";
+import { db, utilizador } from "@/lib/servidor";
+import { municipios } from "@/lib/fluxo";
+
+const erro = (m: string, status: number) => Response.json({ erro: m }, { status });
+const perfis = ["Administrador", "Supervisor", "Técnico", "Fiscal"];
+async function provincial() {
+  const u = await utilizador();
+  return u && u.municipio === null && u.perfil === "Administrador" ? u : null;
+}
+
+export async function GET() {
+  if (!(await provincial())) return erro("Acesso reservado à administração provincial", 403);
+  const r = await db.query("select id, email, municipio, activo, perfil from utilizadores order by email");
+  return Response.json(r.rows);
+}
+
+export async function POST(req: Request) {
+  if (!(await provincial())) return erro("Sem permissão", 403);
+  const d = await req.json().catch(() => null);
+  const email = String(d?.email ?? "").trim().toLowerCase();
+  const senha = String(d?.senha ?? "");
+  const municipio = String(d?.municipio ?? "") || null;
+  if (!email.includes("@") || senha.length < 10 || (municipio && !municipios.includes(municipio))) return erro("Dados inválidos", 400);
+  const sal = randomBytes(16).toString("hex");
+  const r = await db.query("insert into utilizadores (email, senha, municipio, perfil) values ($1,$2,$3,$4) on conflict (email) do nothing", [email, `${sal}:${scryptSync(senha, sal, 64).toString("hex")}`, municipio, perfis.includes(d?.perfil) ? d.perfil : "Técnico"]);
+  return r.rowCount ? Response.json({ ok: true }) : erro("Esse e-mail já existe", 409);
+}
+
+export async function PATCH(req: Request) {
+  const u = await provincial();
+  if (!u) return erro("Sem permissão", 403);
+  const d = await req.json().catch(() => null);
+  const id = Number(d?.id);
+  if (!Number.isInteger(id) || id === u.id) return erro("Não podes alterar a tua própria conta", 400);
+  await db.query("update utilizadores set activo = $1 where id = $2", [Boolean(d.activo), id]);
+  if (perfis.includes(d.perfil)) await db.query("update utilizadores set perfil = $1 where id = $2", [d.perfil, id]);
+  if (!d.activo) await db.query("delete from sessoes where utilizador = $1", [id]);
+  return Response.json({ ok: true });
+}
+--- src\app\entrar\page.tsx
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+
+// Curvas de nível geradas por cálculo, para o fundo
+function curva(i: number) {
+  const pontos = Array.from({ length: 90 }, (_, k) => {
+    const a = (k / 90) * Math.PI * 2;
+    const r = (50 + i * 46) * (1 + 0.13 * Math.sin(3 * a + i * 0.3) + 0.07 * Math.sin(5 * a - i * 0.45));
+    return `${(330 + r * Math.cos(a) * 1.25).toFixed(1)} ${(620 + r * Math.sin(a)).toFixed(1)}`;
+  });
+  return `M${pontos.join("L")}Z`;
+}
+
+export default function Entrar() {
+  const [erro, setErro] = useState("");
+  const [aEntrar, setAEntrar] = useState(false);
+  const [ver, setVer] = useState(false);
+
+  async function entrar(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const corpo = JSON.stringify(Object.fromEntries(new FormData(e.currentTarget)));
+    setErro("");
+    setAEntrar(true);
+    try {
+      const r = await fetch("/api/sessao", { method: "POST", body: corpo });
+      if (r.ok) return void (location.href = "/");
+      if (r.status === 401) setErro("E-mail ou palavra-passe incorrectos.");
+      else if (r.status === 429) setErro("Demasiadas tentativas. Espera 15 minutos.");
+      else setErro("O servidor não respondeu. Tenta novamente.");
+    } catch {
+      setErro("Sem ligação. Verifica a Internet.");
+    }
+    setAEntrar(false);
+  }
+
+  const entrada = "w-full rounded-lg border border-linha bg-fundo px-3.5 py-2.5 text-base font-normal focus:bg-white";
+
+  return (
+    <main className="relative flex min-h-dvh flex-col overflow-hidden text-white"
+      style={{ background: "radial-gradient(120% 100% at 75% 20%, #17457c 0%, #0b2545 48%, #061529 100%)" }}>
+      <svg aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="xMinYMax slice" className="absolute inset-0 h-full w-full" fill="none">
+        {Array.from({ length: 17 }, (_, i) => (
+          <path key={i} d={curva(i)} stroke={i % 5 === 3 ? "#e3a72f" : "#9cc4f0"} strokeOpacity={i % 5 === 3 ? 0.35 : 0.13} />
+        ))}
+      </svg>
+
+      <header className="relative flex items-center gap-3 px-6 py-5 lg:px-12">
+        <svg aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
+          <path fill="#fff" d="M2 2h13v13H2zM19 2h13v13H19zM2 19h13v13H2z" />
+          <circle cx="25.500" cy="25.500" r="6.500" fill="#e3a72f" />
+        </svg>
+        <p className="text-lg font-bold">Bairro Inteligente</p>
+      </header>
+
+      <div className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-4 lg:grid-cols-[1fr_25rem] lg:px-12">
+        <section className="hidden lg:block">
+          <h1 className="max-w-lg text-5xl font-bold leading-[1.1] tracking-tight">Gestão do território do Icolo e Bengo</h1>
+          <p className="mt-5 max-w-md text-lg text-white/75">Infraestruturas, ocorrências e obras num só lugar, do pedido do cidadão à resolução.</p>
+        </section>
+
+        <div className="mx-auto w-full max-w-md rounded-2xl bg-white p-7 text-texto shadow-2xl shadow-black/40">
+          <form onSubmit={entrar} className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold">Iniciar sessão</h2>
+              <p className="text-suave">Acesso para a Administração e equipas técnicas.</p>
+            </div>
+            <label className="block space-y-1 font-semibold">E-mail
+              <input name="email" type="email" required autoComplete="username" placeholder="nome@exemplo.ao" className={entrada} />
+            </label>
+            <div className="space-y-1">
+              <label htmlFor="senha" className="font-semibold">Palavra-passe</label>
+              <div className="relative">
+                <input id="senha" name="senha" type={ver ? "text" : "password"} required autoComplete="current-password" className={`${entrada} pr-20`} />
+                <button type="button" onClick={() => setVer(!ver)} className="absolute inset-y-0 right-0 px-3.5 font-semibold text-azul">{ver ? "Ocultar" : "Mostrar"}</button>
+              </div>
+            </div>
+            {erro && <p role="alert" className="rounded-lg bg-critico/10 px-3 py-2 text-critico">{erro}</p>}
+            <button disabled={aEntrar} className="w-full rounded-lg bg-azul py-3 text-base font-semibold text-white hover:bg-azul-escuro disabled:opacity-60">
+              {aEntrar ? "A entrar..." : "Entrar"}
+            </button>
+            {/* ANCORA:login-formulario */}
+          </form>
+          <p className="mt-5 border-t border-linha pt-4 text-center">És cidadão? <Link href="/participar" className="font-semibold text-azul hover:underline">Comunicar um problema</Link></p>
+        </div>
+      </div>
+
+      <footer className="relative px-6 py-4 text-white/60 lg:px-12">WEBTEC SOLUTION. A tecnologia criando soluções.</footer>
+    </main>
+  );
+}
+--- src\app\utilizadores\page.tsx
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { campo, botao } from "@/lib/store";
+import { municipios } from "@/lib/fluxo";
+
+type U = { id: number; email: string; municipio: string | null; activo: boolean; perfil: string };
+const perfis = ["Técnico", "Supervisor", "Fiscal", "Administrador"];
+
+export default function Utilizadores() {
+  const [lista, setLista] = useState<U[]>([]);
+  const [mensagem, setMensagem] = useState("");
+  const carregar = useCallback(() => {
+    fetch("/api/utilizadores").then(async (r) => {
+      const d = await r.json();
+      if (r.ok) setLista(d);
+      else setMensagem(d.erro);
+    });
+  }, []);
+  useEffect(() => carregar(), [carregar]);
+
+  async function enviar(metodo: string, corpo: object) {
+    const r = await fetch("/api/utilizadores", { method: metodo, body: JSON.stringify(corpo) });
+    setMensagem(r.ok ? "Guardado." : (await r.json()).erro);
+    carregar();
+    return r.ok;
+  }
+
+  return (
+    <div className="max-w-4xl space-y-5">
+      <h1 className="text-2xl font-semibold">Utilizadores</h1>
+      <form className="grid gap-3 border border-linha bg-white p-4 md:grid-cols-4"
+        onSubmit={async (e) => { e.preventDefault(); const f = e.currentTarget; if (await enviar("POST", Object.fromEntries(new FormData(f)))) f.reset(); }}>
+        <input name="email" type="email" required placeholder="E-mail" className={campo} />
+        <input name="senha" type="password" required minLength={10} autoComplete="new-password" placeholder="Palavra-passe (10+)" className={campo} />
+        <select name="municipio" aria-label="Âmbito" className={campo}>
+          <option value="">Toda a província</option>
+          {municipios.map((m) => <option key={m}>{m}</option>)}
+        </select>
+        <select name="perfil" aria-label="Perfil" className={campo}>{perfis.map((p) => <option key={p}>{p}</option>)}</select>
+        <button className={botao}>Criar utilizador</button>
+      </form>
+      {mensagem && <p role="status">{mensagem}</p>}
+      <ul className="divide-y divide-linha border border-linha bg-white">
+        {lista.map((u) => (
+          <li key={u.id} className="flex justify-between px-5 py-3">
+            <span><b>{u.email}</b> <span className="text-suave">{u.municipio ?? "Toda a província"}{!u.activo && ", desactivado"}</span></span>
+            <select aria-label="Perfil" value={u.perfil} onChange={(e) => enviar("PATCH", { id: u.id, activo: u.activo, perfil: e.target.value })}>{perfis.map((p) => <option key={p}>{p}</option>)}</select>
+            <button className="text-azul" onClick={() => enviar("PATCH", { id: u.id, activo: !u.activo })}>{u.activo ? "Desactivar" : "Reactivar"}</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+--- src\components\layout\AppShell.tsx
+"use client";
+import { Pendentes } from "@/components/Pendentes";
+import { usePathname } from "next/navigation";
+import { Sidebar } from "./Sidebar";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  if (/^\/(participar|entrar)/.test(usePathname())) return <>{children}</>;
+  return (
+    <div className="md:flex">
+      <Sidebar />
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between border-b border-linha bg-white px-5 py-3 md:px-8">
+          <span className="text-suave">Angola / <b className="text-texto">Icolo e Bengo</b></span>
+          <Pendentes /><a href="/participar" className="font-medium text-azul hover:underline">Ver portal do cidadão</a>
+        </div>
+        <main className="interno mx-auto max-w-6xl px-5 py-7 md:px-8">{children}</main>
+      </div>
+    </div>
+  );
+}
+--- src\components\layout\Sidebar.tsx
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { menu, rotasProntas } from "@/config/navigation";
+
+const grupos: Record<string, string[]> = {
+  "Acompanhamento": ["/", "/mapa", "/indicadores", "/desempenho", "/analise", "/alertas", "/relatorios", "/relatorios/situacao", "/pesquisa"],
+  "Território": ["/territorio", "/infraestruturas", "/inspeccoes", "/riscos"],
+  "Operações": ["/pedidos", "/ocorrencias", "/ordens", "/obras"],
+  "Comunidade e sistema": ["/avisos", "/participar", "/utilizadores", "/auditoria", "/dados"],
+  // ANCORA:grupos
+};
+const porPerfil: Record<string, string[]> = {
+  "Técnico": ["/", "/mapa", "/infraestruturas", "/inspeccoes", "/pedidos", "/ocorrencias", "/ordens", "/pesquisa", "/participar"],
+  "Fiscal": ["/", "/mapa", "/obras", "/pesquisa", "/participar"],
+};
+type Eu = { email: string; municipio: string | null; perfil: string };
+
+export function Sidebar() {
+  const actual = usePathname();
+  const [eu, setEu] = useState<Eu>();
+  useEffect(() => {
+    fetch("/api/eu").then(async (r) => { if (r.ok) setEu(await r.json()); });
+  }, []);
+
+  function pode(href: string) {
+    if (!eu) return href === "/";
+    if (porPerfil[eu.perfil]) return porPerfil[eu.perfil].includes(href);
+    if (["/utilizadores", "/auditoria", "/dados"].includes(href)) return eu.perfil === "Administrador" && !eu.municipio;
+    return true;
+  }
+  async function sair() {
+    await fetch("/api/sessao", { method: "DELETE" });
+    location.href = "/entrar";
+  }
+
+  return (
+    <aside className="flex flex-col bg-azul-escuro text-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:overflow-y-auto">
+      <div className="border-b border-white/10 px-4 py-4">
+        <p className="text-lg font-bold">Bairro Inteligente</p>
+        <p className="text-white/60">WEBTEC SOLUTION</p>
+      </div>
+      <nav className="flex gap-4 overflow-x-auto p-2 md:flex-col md:gap-3">
+        {Object.entries(grupos).map(([grupo, rotas]) => {
+          const itens = menu.filter((m) => rotas.includes(m.href) && rotasProntas.includes(m.href) && pode(m.href));
+          if (!itens.length) return null;
+          return (
+            <div key={grupo} className="flex md:flex-col">
+              <p className="hidden px-3 pb-1 pt-2 text-white/50 md:block">{grupo}</p>
+              {itens.map((m) => (
+                <Link key={m.href} href={m.href} aria-current={actual === m.href ? "page" : undefined}
+                  className="whitespace-nowrap rounded-md px-3 py-1.5 text-white/85 hover:bg-white/10 aria-[current=page]:bg-azul aria-[current=page]:font-semibold aria-[current=page]:text-white">
+                  {m.nome}
+                </Link>
+              ))}
+            </div>
+          );
+        })}
+      </nav>
+      {eu && (
+        <div className="mt-auto border-t border-white/10 px-4 py-3">
+          <p className="truncate font-semibold">{eu.email}</p>
+          <p className="text-white/60">{eu.perfil}, {eu.municipio ?? "Toda a província"}</p>
+          <p className="mt-2 flex gap-4">
+            <Link href="/conta" className="underline">Minha conta</Link>
+            <button onClick={sair} className="underline">Terminar sessão</button>
+          </p>
+        </div>
+      )}
+    </aside>
+  );
+}
+--- src\lib\servidor.ts
+import { createHash } from "node:crypto";
+import { cookies } from "next/headers";
+import { Pool } from "pg";
+
+export const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+export const resumo = (t: string) => createHash("sha256").update(t).digest("hex");
+
+export async function utilizador() {
+  const t = (await cookies()).get("sessao")?.value;
+  if (!t) return null;
+  const r = await db.query("select u.id, u.municipio, u.perfil from sessoes s join utilizadores u on u.id = s.utilizador where s.token = $1 and s.expira > now()", [resumo(t)]);
+  return (r.rows[0] as { id: number; municipio: string | null; perfil: string }) ?? null;
+}
+--- src\proxy.ts
+import { NextResponse, type NextRequest } from "next/server";
+import { db, resumo } from "@/lib/servidor";
+
+export async function proxy(req: NextRequest) {
+  const token = req.cookies.get("sessao")?.value;
+  if (token) {
+    const r = await db.query("select 1 from sessoes where token = $1 and expira > now()", [resumo(token)]);
+    if (r.rowCount) return NextResponse.next();
+  }
+  return NextResponse.redirect(new URL("/entrar", req.url));
+}
+
+export const config = { matcher: ["/((?!api|participar|entrar|_next|.*\\..*).*)"] };
+--- TABELAS
+auditoria: id, utilizador, colecao, registo, accao, data
+avaliacoes: ocorrencia, estrelas, resolvido, comentario, data
+contactos: ocorrencia, nome, email, telefone
+fotos_activos: id, activo, foto, utilizador, data
+historico: id, ocorrencia, estado, nota, utilizador, data
+ocorrencias: id, categoria, descricao, municipio, bairro, foto, local, estado, criada, prioridade, prazo, responsavel
+registos: colecao, id, municipio, dados, criado
+sessoes: token, utilizador, expira
+utilizadores: id, email, senha, municipio, activo, perfil
