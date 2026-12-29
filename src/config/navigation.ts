@@ -25,6 +25,7 @@ export const menu = [
   { nome: "Actividade recente", href: "/actividade" },
   { nome: "Relatório mensal", href: "/relatorio-mensal" },
   { nome: "A minha conta", href: "/conta" },
+  { nome: "Ler QR Code", href: "/ler-qr" },
   // ANCORA:menu
 ];
 
@@ -54,5 +55,6 @@ export const rotasProntas: string[] = [
   "/desempenho", "/mapa-pedidos",
   "/alertas", "/actividade", "/relatorio-mensal",
   "/conta",
+  "/ler-qr",
   // ANCORA:rotas-prontas
 ];

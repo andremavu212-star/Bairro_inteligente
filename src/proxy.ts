@@ -40,4 +40,4 @@ export async function proxy(req: NextRequest) {
   return NextResponse.redirect(new URL(p === "admin" ? "/utilizadores" : "/", req.url));
 }
 
-export const config = { matcher: ["/((?!participar|entrar|_next|.*\\..*).*)"] };
+export const config = { matcher: ["/((?!participar|entrar|apple-icon|_next|.*\\..*).*)"] };
