@@ -22,6 +22,8 @@ export const menu = [
   { nome: "Desempenho", href: "/desempenho" },
   { nome: "Pedidos dos cidadãos", href: "/pedidos" },
   { nome: "Mapa de pedidos", href: "/mapa-pedidos" },
+  { nome: "Actividade recente", href: "/actividade" },
+  { nome: "Relatório mensal", href: "/relatorio-mensal" },
   // ANCORA:menu
 ];
 
@@ -49,5 +51,6 @@ export const rotasProntas: string[] = [
   "/desempenho",
   "/pedidos",
   "/desempenho", "/mapa-pedidos",
+  "/alertas", "/actividade", "/relatorio-mensal",
   // ANCORA:rotas-prontas
 ];

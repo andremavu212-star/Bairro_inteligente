@@ -52,3 +52,6 @@ body { background: var(--color-fundo); color: var(--color-texto); -webkit-font-s
   .interno ul.bg-white > li:hover { background: #f7faff; }
 }
 body { font-family: 'Figtree Variable', 'Segoe UI', sans-serif; }
+
+/* ANCORA:impressao */
+@media print { aside, div:has(+ main) { display: none !important; } body { background: white; } }
